@@ -8,5 +8,6 @@ public enum Estados {
     ENTREGADO,
     RECHAZADO,
     CANCELADO,
+    EN_DEVOLUCION,
     DEVUELTO
 }

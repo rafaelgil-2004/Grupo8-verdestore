@@ -68,4 +68,9 @@ public class Pedido {
     @Schema(description = "direccion de envio de pedido",
             example = "general pico calle 6 1578")
     private String direccion;
+
+    @Column(name = "fecha_entrega")
+    @Schema(description = "Fecha y hora de entrega del pedido (nulo hasta que se entrega)",
+        example = "2026-10-23T15:00:00")
+    private LocalDateTime fechaEntrega;
 }

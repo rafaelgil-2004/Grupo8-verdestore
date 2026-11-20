@@ -32,7 +32,7 @@ public class CompraController {
         Map<String, Object> resultado = compraService.comprar(clienteId, numeroTarjeta, direccion);
         return ResponseEntity.ok(new ApiResponse<>(200, "Compra realizada correctamente", resultado));
     }
-    
+
     @Operation(summary = "Comprar un único producto (cantidad 1 si no se indica)")
     @PostMapping("/compraUnitaria")
     public ResponseEntity<ApiResponse<Map<String, Object>>> compraUnitaria(
@@ -44,5 +44,32 @@ public class CompraController {
         Map<String, Object> resultado = compraService.compraUnitaria(
                 clienteId, productoId, cantidad, numeroTarjeta, direccion);
         return ResponseEntity.ok(new ApiResponse<>(200, "Compra realizada correctamente", resultado));
+    }
+
+    @Operation(summary = "Cancelar la compra del carrito")
+    @PostMapping("/carrito/cancelar")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelarCarrito(
+            @RequestParam Integer clienteId,
+            @RequestParam String direccion) {
+
+        Map<String, Object> resultado = compraService.cancelarCarrito(clienteId, direccion);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(200, "Compra cancelada correctamente", resultado));
+    }
+
+    @Operation(summary = "Cancelar la compra de un producto puntual")
+    @PostMapping("/compraUnitaria/cancelar")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelarCompraUnitaria(
+            @RequestParam Integer clienteId,
+            @RequestParam Integer productoId,
+            @RequestParam(defaultValue = "1") Integer cantidad,
+            @RequestParam String direccion) {
+
+        Map<String, Object> resultado = compraService.cancelarCompraUnitaria(
+                clienteId, productoId, cantidad, direccion);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(200, "Compra cancelada correctamente", resultado));
     }
 }

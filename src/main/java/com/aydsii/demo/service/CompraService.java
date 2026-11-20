@@ -42,7 +42,6 @@ public class CompraService {
     private final DetallePedidoRepository detallePedidoRepository;
     private final SistemaPagoSim sistemaPagoSim;
 
-    
     @Transactional
     public Map<String, Object> comprar(Integer clienteId, String numeroTarjeta, String direccion) {
         Cliente cliente = buscarCliente(clienteId);
@@ -57,7 +56,7 @@ public class CompraService {
 
         validarTarjeta(numeroTarjeta);
         descontarStockDe(detalles);
-        Pedido pedido = registrarPedido(cliente, detalles, direccion);
+        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.ACEPTADO);
 
         itemCarritoRepository.eliminarPorCarritoId(carrito.getId());
         return armarRespuesta(pedido, detalles);
@@ -77,9 +76,66 @@ public class CompraService {
         validarTarjeta(numeroTarjeta);
         List<DetallePedido> detalles = List.of(detalleProducto(producto, cantidad));
         descontarStockDe(detalles);
-        Pedido pedido = registrarPedido(cliente, detalles, direccion);
+        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.ACEPTADO);
 
         return armarRespuesta(pedido, detalles);
+    }
+
+    @Transactional
+    public Map<String, Object> cancelarCarrito(Integer clienteId, String direccion) {
+        Cliente cliente = buscarCliente(clienteId);
+
+        Carrito carrito = carritoRepository.findByClienteId(clienteId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "El cliente no tiene carrito"));
+
+        List<DetallePedido> detalles = detalleDelCarrito(carrito);
+
+        if (detalles.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "El carrito está vacío");
+        }
+
+        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.CANCELADO);
+
+        Map<String, Object> respuesta = armarRespuesta(pedido, detalles);
+        respuesta.put("pedidoId", pedido.getId());
+        respuesta.put("estado", pedido.getEstado());
+
+        return respuesta;
+    }
+
+    @Transactional
+    public Map<String, Object> cancelarCompraUnitaria(
+            Integer clienteId, Integer productoId, Integer cantidad, String direccion) {
+
+        if (cantidad == null || cantidad < 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La cantidad debe ser al menos 1");
+        }
+
+        Cliente cliente = buscarCliente(clienteId);
+
+        Producto producto = productoRepository.findById(productoId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Producto inexistente: " + productoId));
+
+        if (producto.getStock() < cantidad) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Stock insuficiente para: " + producto.getNombre());
+        }
+
+        List<DetallePedido> detalles = List.of(
+                detalleProducto(producto, cantidad));
+
+        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.CANCELADO);
+
+        Map<String, Object> respuesta = armarRespuesta(pedido, detalles);
+        respuesta.put("pedidoId", pedido.getId());
+        respuesta.put("estado", pedido.getEstado());
+
+        return respuesta;
     }
 
     private Cliente buscarCliente(Integer clienteId) {
@@ -125,23 +181,31 @@ public class CompraService {
         }
     }
 
-    private Pedido registrarPedido(Cliente c, List<DetallePedido> d, String dir) {
-        double total = d.stream()
+    private Pedido registrarPedido(
+            Cliente cliente,
+            List<DetallePedido> detalles,
+            String direccion,
+            Estados estado) {
+
+        double total = detalles.stream()
                 .mapToDouble(detalle -> detalle.getPrecioUnitario() * detalle.getCantidad())
                 .sum();
 
         Pedido pedido = new Pedido();
-        pedido.setCliente(c);
+        pedido.setCliente(cliente);
         pedido.setFechaRealizacion(LocalDateTime.now());
-        pedido.setEstado(Estados.ACEPTADO);
+        pedido.setEstado(estado);
         pedido.setTotal(total);
-        pedido.setDireccion(dir);
+        pedido.setDireccion(direccion);
+
         pedido = pedidoRepository.save(pedido);
 
-        for (DetallePedido detalle : d) {
+        for (DetallePedido detalle : detalles) {
             detalle.setPedido(pedido);
         }
-        detallePedidoRepository.saveAll(d);
+
+        detallePedidoRepository.saveAll(detalles);
+
         return pedido;
     }
 
