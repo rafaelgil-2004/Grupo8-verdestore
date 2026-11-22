@@ -40,7 +40,7 @@ public class CompraService {
     private final ProductoRepository productoRepository;
     private final PedidoRepository pedidoRepository;
     private final DetallePedidoRepository detallePedidoRepository;
-    private final SistemaPagoSim sistemaPagoSim;
+    private final SistemaPagoSim sistemaPagoSim = SistemaPagoSim.getInstancia();
 
     @Transactional
     public Map<String, Object> comprar(Integer clienteId, String numeroTarjeta, String direccion) {
@@ -81,62 +81,6 @@ public class CompraService {
         return armarRespuesta(pedido, detalles);
     }
 
-    @Transactional
-    public Map<String, Object> cancelarCarrito(Integer clienteId, String direccion) {
-        Cliente cliente = buscarCliente(clienteId);
-
-        Carrito carrito = carritoRepository.findByClienteId(clienteId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "El cliente no tiene carrito"));
-
-        List<DetallePedido> detalles = detalleDelCarrito(carrito);
-
-        if (detalles.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "El carrito está vacío");
-        }
-
-        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.CANCELADO);
-
-        Map<String, Object> respuesta = armarRespuesta(pedido, detalles);
-        respuesta.put("pedidoId", pedido.getId());
-        respuesta.put("estado", pedido.getEstado());
-
-        return respuesta;
-    }
-
-    @Transactional
-    public Map<String, Object> cancelarCompraUnitaria(
-            Integer clienteId, Integer productoId, Integer cantidad, String direccion) {
-
-        if (cantidad == null || cantidad < 1) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "La cantidad debe ser al menos 1");
-        }
-
-        Cliente cliente = buscarCliente(clienteId);
-
-        Producto producto = productoRepository.findById(productoId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Producto inexistente: " + productoId));
-
-        if (producto.getStock() < cantidad) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Stock insuficiente para: " + producto.getNombre());
-        }
-
-        List<DetallePedido> detalles = List.of(
-                detalleProducto(producto, cantidad));
-
-        Pedido pedido = registrarPedido(cliente, detalles, direccion, Estados.CANCELADO);
-
-        Map<String, Object> respuesta = armarRespuesta(pedido, detalles);
-        respuesta.put("pedidoId", pedido.getId());
-        respuesta.put("estado", pedido.getEstado());
-
-        return respuesta;
-    }
 
     private Cliente buscarCliente(Integer clienteId) {
         return clienteRepository.findById(clienteId)
@@ -166,7 +110,7 @@ public class CompraService {
         DetallePedido detalle = new DetallePedido();
         detalle.setProducto(p);
         detalle.setCantidad(cant);
-        detalle.setPrecioUnitario(p.getPrecio()); // el precio queda fijado al comprar
+        detalle.setPrecioUnitario(p.getPrecio()); 
         return detalle;
     }
 
@@ -209,19 +153,22 @@ public class CompraService {
         return pedido;
     }
 
-    private Map<String, Object> armarRespuesta(Pedido pedido, List<DetallePedido> detalles) {
-        List<Map<String, Object>> productosComprados = new ArrayList<>();
+    private List<Map<String, Object>> listarProductos(List<DetallePedido> detalles) {
+        List<Map<String, Object>> productos = new ArrayList<>();
         for (DetallePedido detalle : detalles) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("producto", detalle.getProducto().getNombre());
             item.put("cantidad", detalle.getCantidad());
             item.put("precioUnitario", detalle.getPrecioUnitario());
-            productosComprados.add(item);
+            productos.add(item);
         }
+        return productos;
+    }
 
+    private Map<String, Object> armarRespuesta(Pedido pedido, List<DetallePedido> detalles) {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("montoTotal", pedido.getTotal());
-        respuesta.put("productosComprados", productosComprados);
+        respuesta.put("productosComprados", listarProductos(detalles));
         respuesta.put("llegadaEstimada", calcularLlegada());
         return respuesta;
     }

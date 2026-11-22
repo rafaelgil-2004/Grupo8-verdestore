@@ -1,9 +1,15 @@
 package com.aydsii.demo;
 
-import org.springframework.stereotype.Component;
 
-@Component
-public class SistemaPagoSim {
+public final class SistemaPagoSim {
+
+    private static final SistemaPagoSim INSTANCIA = new SistemaPagoSim();
+
+    private SistemaPagoSim() { }
+
+    public static SistemaPagoSim getInstancia() {
+        return INSTANCIA;
+    }
 
     public boolean esTarjetaValida(String numTarjeta) {
         if (numTarjeta == null) {

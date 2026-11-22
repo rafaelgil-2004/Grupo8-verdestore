@@ -4,7 +4,6 @@ package com.aydsii.demo.controller;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,21 +29,10 @@ public class DevolucionController {
     public ResponseEntity<ApiResponse<DevolucionRespuestaDTO>> solicitarDevolucion(
             @PathVariable Integer pedidoId,
             @RequestParam Integer clienteId,
-            @RequestBody String motivo) {
+            @RequestParam String motivo) {
 
-        DevolucionRespuestaDTO respuesta =
-                devolucionService.solicitarDevolucion(
-                        pedidoId,
-                        clienteId,
-                        motivo
-                );
+        DevolucionRespuestaDTO respuesta = devolucionService.solicitarDevolucion(pedidoId,clienteId,motivo);
 
-        return ResponseEntity.ok(
-                new ApiResponse<>(
-                        200,
-                        "Devolución solicitada correctamente",
-                        respuesta
-                )
-        );
+        return ResponseEntity.ok(new ApiResponse<>(200,"Devolución solicitada correctamente",respuesta));
     }
 }

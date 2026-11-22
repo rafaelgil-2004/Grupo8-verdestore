@@ -32,6 +32,6 @@ build/
 ### VS Code ###
 .vscode/
 
-/home/frostmoon/Desktop/facultad/analisi y diseñode sisteamas 2/integrador/proyecto-base/src/main/resources/application.properties
+/src/main/resources/application.properties
 logs/
 pom.xml

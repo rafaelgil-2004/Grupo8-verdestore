@@ -13,6 +13,9 @@ import com.aydsii.demo.repository.PedidoRepository;
 
 import java.time.LocalDateTime;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class DevolucionService {
 
@@ -20,66 +23,54 @@ public class DevolucionService {
 
     private final PedidoRepository pedidoRepository;
 
+    private static final Logger log = LoggerFactory.getLogger(DevolucionService.class);
+
     public DevolucionService(PedidoRepository pedidoRepository) {
         this.pedidoRepository = pedidoRepository;
     }
 
     @Transactional
-    public DevolucionRespuestaDTO solicitarDevolucion(
-            Integer pedidoId, Integer clienteId, String motivo) {
+    public DevolucionRespuestaDTO solicitarDevolucion(Integer pedidoId, Integer clienteId, String motivo) {
+        log.info("Solicitud de devolución: pedido={}, cliente={}", pedidoId, clienteId);
 
         Pedido pedido = pedidoRepository.findById(pedidoId)
                 .filter(p -> p.getCliente().getId().equals(clienteId))
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontró el pedido."
-                ));
+                .orElseThrow(() -> {
+                    log.warn("Devolución rechazada: pedido {} no existe o no es del cliente {}", pedidoId, clienteId);
+                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el pedido.");
+                });
 
         if (pedido.getEstado() != Estados.ENTREGADO) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Solo se puede solicitar la devolución de un pedido entregado."
-            );
+            log.warn("Devolución rechazada: pedido {} en estado {}", pedidoId, pedido.getEstado());
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Solo se puede solicitar la devolución de un pedido entregado.");
         }
 
         if (pedido.getFechaEntrega() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "El pedido no tiene fecha de entrega registrada."
-            );
+            log.warn("Devolución rechazada: pedido {} sin fecha de entrega", pedidoId);
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"El pedido no tiene fecha de entrega registrada.");
         }
 
-        LocalDateTime limite =
-                pedido.getFechaEntrega().plusDays(PLAZO_DEVOLUCION_DIAS);
+        LocalDateTime limite = pedido.getFechaEntrega().plusDays(PLAZO_DEVOLUCION_DIAS);
+        log.debug("Pedido {}: entregado el {}, plazo hasta el {}", pedidoId, pedido.getFechaEntrega(), limite);
 
         if (LocalDateTime.now().isAfter(limite)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "El plazo de devolución venció: solo se puede solicitar dentro de los "
-                            + PLAZO_DEVOLUCION_DIAS
-                            + " días posteriores a la entrega."
-            );
+            log.warn("Devolución rechazada: pedido {} fuera de plazo (límite {})", pedidoId, limite);
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"El plazo de devolución venció: solo se puede solicitar dentro de los "+ PLAZO_DEVOLUCION_DIAS+ " días posteriores a la entrega.");
         }
 
         if (motivo == null || motivo.isBlank()) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "El motivo de la devolución es obligatorio."
-            );
+            log.warn("Devolución rechazada: pedido {} sin motivo", pedidoId);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"El motivo de la devolución es obligatorio.");
         }
 
         String motivoLimpio = motivo.trim();
-
 
         pedido.setMotivo(motivoLimpio);
         pedido.setEstado(Estados.EN_DEVOLUCION);
 
         pedidoRepository.save(pedido);
-
-        return new DevolucionRespuestaDTO(
-                pedido.getId(),
-                pedido.getEstado(),
-                pedido.getMotivo()
-        );
+        
+        log.info("Pedido {} pasó a EN_DEVOLUCION", pedido.getId());
+        return new DevolucionRespuestaDTO(pedido.getId(),pedido.getEstado(),pedido.getMotivo());
     }
 }

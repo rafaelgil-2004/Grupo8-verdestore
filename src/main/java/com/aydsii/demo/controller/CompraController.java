@@ -46,30 +46,4 @@ public class CompraController {
         return ResponseEntity.ok(new ApiResponse<>(200, "Compra realizada correctamente", resultado));
     }
 
-    @Operation(summary = "Cancelar la compra del carrito")
-    @PostMapping("/carrito/cancelar")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelarCarrito(
-            @RequestParam Integer clienteId,
-            @RequestParam String direccion) {
-
-        Map<String, Object> resultado = compraService.cancelarCarrito(clienteId, direccion);
-
-        return ResponseEntity.ok(
-                new ApiResponse<>(200, "Compra cancelada correctamente", resultado));
-    }
-
-    @Operation(summary = "Cancelar la compra de un producto puntual")
-    @PostMapping("/compraUnitaria/cancelar")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelarCompraUnitaria(
-            @RequestParam Integer clienteId,
-            @RequestParam Integer productoId,
-            @RequestParam(defaultValue = "1") Integer cantidad,
-            @RequestParam String direccion) {
-
-        Map<String, Object> resultado = compraService.cancelarCompraUnitaria(
-                clienteId, productoId, cantidad, direccion);
-
-        return ResponseEntity.ok(
-                new ApiResponse<>(200, "Compra cancelada correctamente", resultado));
-    }
 }
