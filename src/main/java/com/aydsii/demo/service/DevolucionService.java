@@ -7,11 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.aydsii.demo.Estados;
+import com.aydsii.demo.PoliticasPedido;
 import com.aydsii.demo.entity.Pedido;
 import com.aydsii.demo.model.DevolucionRespuestaDTO;
 import com.aydsii.demo.repository.PedidoRepository;
-
-import java.time.LocalDateTime;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,11 +18,11 @@ import org.slf4j.LoggerFactory;
 @Service
 public class DevolucionService {
 
-    private final int PLAZO_DEVOLUCION_DIAS = 14;
-
     private final PedidoRepository pedidoRepository;
 
     private static final Logger log = LoggerFactory.getLogger(DevolucionService.class);
+
+    private final PoliticasPedido politicas = PoliticasPedido.getInstancia();
 
     public DevolucionService(PedidoRepository pedidoRepository) {
         this.pedidoRepository = pedidoRepository;
@@ -50,12 +49,13 @@ public class DevolucionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"El pedido no tiene fecha de entrega registrada.");
         }
 
-        LocalDateTime limite = pedido.getFechaEntrega().plusDays(PLAZO_DEVOLUCION_DIAS);
-        log.debug("Pedido {}: entregado el {}, plazo hasta el {}", pedidoId, pedido.getFechaEntrega(), limite);
+        log.debug("Pedido {}: entregado el {}, plazo de {} días", pedidoId, pedido.getFechaEntrega(), politicas.getPlazoDevolucionDias());
 
-        if (LocalDateTime.now().isAfter(limite)) {
-            log.warn("Devolución rechazada: pedido {} fuera de plazo (límite {})", pedidoId, limite);
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"El plazo de devolución venció: solo se puede solicitar dentro de los "+ PLAZO_DEVOLUCION_DIAS+ " días posteriores a la entrega.");
+        if (!politicas.estaEnPlazoDevolucion(pedido.getFechaEntrega())) {
+            log.warn("Devolución rechazada: pedido {} fuera de plazo", pedidoId);
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El plazo de devolución venció: solo se puede solicitar dentro de los "
+                            + politicas.getPlazoDevolucionDias() + " días posteriores a la entrega.");
         }
 
         if (motivo == null || motivo.isBlank()) {
