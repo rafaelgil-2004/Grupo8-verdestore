@@ -9,9 +9,7 @@ public final class PoliticasPedido {
 
     private final int plazoDevolucionDias = 14;
 
-    // Estados anteriores al envío: después de enviado corresponde devolución, no cancelación
-    private final List<Estados> estadosCancelables =
-            List.of(Estados.ACEPTADO, Estados.EN_PREPARACION, Estados.LISTO);
+    private final List<Estados> estadosCancelables = List.of(Estados.ACEPTADO, Estados.EN_PREPARACION, Estados.LISTO);
 
     private PoliticasPedido() { }
 
@@ -23,7 +21,6 @@ public final class PoliticasPedido {
         return estadosCancelables.contains(estado);
     }
 
-    // fechaEntrega no puede ser null: el service lo valida antes de llamar
     public boolean estaEnPlazoDevolucion(LocalDateTime fechaEntrega) {
         LocalDateTime limite = fechaEntrega.plusDays(plazoDevolucionDias);
         return !LocalDateTime.now().isAfter(limite);
